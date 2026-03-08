@@ -1,0 +1,14 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --felt: #0d5c2e;
+  --felt-dark: #0a4a24;
+  --gold: #d4af37;
+  --gold-light: #f4d03f;
+}
+
+body {
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
