@@ -1,22 +1,23 @@
 # Blackjack - Premium Casino Game
 
-A production-quality Blackjack game built with Next.js 14, TypeScript, TailwindCSS, Framer Motion, and Zustand. Features a premium casino-style UI with glassmorphism, Web Audio API sounds, and fully testable game logic.
+A production-quality Blackjack game built with Next.js 16, TypeScript, TailwindCSS, Framer Motion, and Zustand. Features a premium casino-style UI with Web Audio API sounds, Framer Motion animations, and fully testable game logic.
 
 ## Features
 
 - **Full Blackjack Rules**: Hit, Stand, Double Down, Split, Surrender
-- **6-Deck Shoe**: Configurable deck count with automatic reshuffle
+- **6-Deck Shoe**: Configurable deck count with automatic reshuffle at 25% remaining
 - **3:2 Blackjack Payout**: Standard casino payouts
 - **Responsive UI**: Works on desktop and mobile
 - **Sound Effects**: Card deal, chip, win, and lose sounds via Web Audio API
-- **Animations**: Framer Motion for smooth card dealing and interactions
+- **Animations**: Framer Motion for smooth card dealing, win/loss feedback
+- **Keyboard Shortcuts**: H (Hit), S (Stand), D (Double), P (Split), N (New Round)
 
 ## Tech Stack
 
-- **Frontend**: Next.js 14 (App Router), React 18, TypeScript
-- **Styling**: TailwindCSS, glassmorphism design
+- **Frontend**: Next.js 16 (App Router), React 19, TypeScript
+- **Styling**: TailwindCSS
 - **Animation**: Framer Motion
-- **State**: Zustand with localStorage persistence
+- **State**: Zustand with localStorage persistence (balance, deck count)
 - **Testing**: Vitest
 - **Linting**: ESLint, Prettier
 

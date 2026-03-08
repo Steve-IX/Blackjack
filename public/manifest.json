@@ -1,0 +1,9 @@
+{
+  "name": "Blackjack - Premium Casino",
+  "short_name": "Blackjack",
+  "description": "Production-quality Blackjack game with full rules",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a4a24",
+  "theme_color": "#d4af37"
+}

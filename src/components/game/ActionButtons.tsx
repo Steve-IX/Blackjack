@@ -2,10 +2,10 @@
 
 import { useEffect } from "react";
 import { motion } from "framer-motion";
+import { useShallow } from "zustand/react/shallow";
 import { useGameStore } from "@/store/gameStore";
 import {
   canHit,
-  canStand,
   canDouble,
   canSplit,
   canSurrender,
@@ -23,6 +23,7 @@ export function ActionButtons({ playDeal, playChip }: ActionButtonsProps) {
     activeHandIndex,
     balance,
     currentBet: storeCurrentBet,
+    lastBet,
     deal,
     hit,
     stand,
@@ -30,7 +31,25 @@ export function ActionButtons({ playDeal, playChip }: ActionButtonsProps) {
     split,
     surrender,
     startNewRound,
-  } = useGameStore();
+    betLastBet,
+  } = useGameStore(
+    useShallow((s) => ({
+      phase: s.phase,
+      playerHands: s.playerHands,
+      activeHandIndex: s.activeHandIndex,
+      balance: s.balance,
+      currentBet: s.currentBet,
+      lastBet: s.lastBet,
+      deal: s.deal,
+      hit: s.hit,
+      stand: s.stand,
+      double: s.double,
+      split: s.split,
+      surrender: s.surrender,
+      startNewRound: s.startNewRound,
+      betLastBet: s.betLastBet,
+    }))
+  );
 
   const activeHand = playerHands[activeHandIndex];
   const isFirstAction = activeHand?.cards.length === 2;
@@ -97,6 +116,7 @@ export function ActionButtons({ playDeal, playChip }: ActionButtonsProps) {
         onClick={handleDeal}
         disabled={storeCurrentBet <= 0}
         className="px-8 py-4 rounded-xl bg-gold hover:bg-gold-light text-felt-dark font-bold text-lg shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+        aria-label="Deal cards"
       >
         Deal
       </motion.button>
@@ -105,18 +125,36 @@ export function ActionButtons({ playDeal, playChip }: ActionButtonsProps) {
 
   if (phase === "RESULT") {
     return (
-      <motion.button
-        type="button"
-        whileHover={{ scale: 1.02 }}
-        whileTap={{ scale: 0.98 }}
-        onClick={() => {
-          playChip();
-          startNewRound();
-        }}
-        className="px-8 py-4 rounded-xl bg-gold hover:bg-gold-light text-felt-dark font-bold text-lg shadow-lg"
-      >
-        New Round
-      </motion.button>
+      <div className="flex flex-wrap gap-3 justify-center">
+        {lastBet > 0 && balance >= lastBet && (
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => {
+              playChip();
+              betLastBet();
+            }}
+            className="px-6 py-4 rounded-xl bg-white/20 hover:bg-white/30 text-white font-bold text-lg"
+            aria-label={`Bet same amount ($${lastBet})`}
+          >
+            Bet Same (${lastBet})
+          </motion.button>
+        )}
+        <motion.button
+          type="button"
+          whileHover={{ scale: 1.02 }}
+          whileTap={{ scale: 0.98 }}
+          onClick={() => {
+            playChip();
+            startNewRound();
+          }}
+          className="px-8 py-4 rounded-xl bg-gold hover:bg-gold-light text-felt-dark font-bold text-lg shadow-lg"
+          aria-label="Start new round"
+        >
+          New Round
+        </motion.button>
+      </div>
     );
   }
 
@@ -137,8 +175,9 @@ export function ActionButtons({ playDeal, playChip }: ActionButtonsProps) {
         }}
         disabled={!canHitActive}
         className={`${btnClass} bg-green-600 hover:bg-green-500 text-white`}
+        aria-label="Hit (H) - take another card"
       >
-        Hit (H)
+        Hit <span className="text-xs opacity-80">(H)</span>
       </motion.button>
       <motion.button
         type="button"
@@ -146,8 +185,9 @@ export function ActionButtons({ playDeal, playChip }: ActionButtonsProps) {
         whileTap={{ scale: 0.95 }}
         onClick={() => stand(activeHandIndex)}
         className={`${btnClass} bg-gray-600 hover:bg-gray-500 text-white`}
+        aria-label="Stand (S) - keep current hand"
       >
-        Stand (S)
+        Stand <span className="text-xs opacity-80">(S)</span>
       </motion.button>
       <motion.button
         type="button"
@@ -160,8 +200,9 @@ export function ActionButtons({ playDeal, playChip }: ActionButtonsProps) {
         }}
         disabled={!canDoubleActive}
         className={`${btnClass} bg-blue-600 hover:bg-blue-500 text-white`}
+        aria-label="Double (D) - double bet and take one card"
       >
-        Double (D)
+        Double <span className="text-xs opacity-80">(D)</span>
       </motion.button>
       <motion.button
         type="button"
@@ -174,8 +215,9 @@ export function ActionButtons({ playDeal, playChip }: ActionButtonsProps) {
         }}
         disabled={!canSplitActive}
         className={`${btnClass} bg-amber-600 hover:bg-amber-500 text-white`}
+        aria-label="Split (P) - split pair into two hands"
       >
-        Split (P)
+        Split <span className="text-xs opacity-80">(P)</span>
       </motion.button>
       <motion.button
         type="button"
@@ -184,6 +226,7 @@ export function ActionButtons({ playDeal, playChip }: ActionButtonsProps) {
         onClick={() => surrender(activeHandIndex)}
         disabled={!canSurrenderActive}
         className={`${btnClass} bg-red-600/80 hover:bg-red-600 text-white`}
+        aria-label="Surrender - fold and get half bet back"
       >
         Surrender
       </motion.button>

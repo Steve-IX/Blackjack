@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import type { Card, GamePhase, PlayerHandState, RoundResult } from "@/game/types";
+import type { Card, GamePhase, Outcome, PlayerHandState, RoundResult } from "@/game/types";
 import { createDeck, needsReshuffle } from "@/game/deck";
 import { evaluateHand } from "@/game/hand";
 import {
@@ -13,25 +13,41 @@ import {
   getPayout,
 } from "@/game/rules";
 
-const INITIAL_BALANCE = 1000;
+export const INITIAL_BALANCE = 1000;
 const DEFAULT_DECK_COUNT = 6;
 const RESHUFFLE_THRESHOLD = 0.25;
+const MAX_ROUND_HISTORY = 100;
+
+export interface GameStats {
+  totalHands: number;
+  wins: number;
+  losses: number;
+  pushes: number;
+  blackjacks: number;
+}
 
 interface GameState {
   phase: GamePhase;
   balance: number;
   currentBet: number;
+  lastBet: number;
   playerHands: PlayerHandState[];
   dealerHand: { cards: Card[]; hiddenCount: number };
   shoe: Card[];
   roundHistory: RoundResult[];
   deckCount: number;
   activeHandIndex: number;
+  soundEnabled: boolean;
+  stats: GameStats;
+  dealerHoleCardFlipping: boolean;
+  theme: "classic" | "red" | "dark";
 }
 
 interface GameActions {
   placeBet: (amount: number) => void;
   clearBet: () => void;
+  betAllIn: () => void;
+  betLastBet: () => void;
   deal: () => void;
   hit: (handIndex: number) => void;
   stand: (handIndex: number) => void;
@@ -39,8 +55,13 @@ interface GameActions {
   split: (handIndex: number) => void;
   surrender: (handIndex: number) => void;
   startNewRound: () => void;
+  startNewGame: () => void;
   setDeckCount: (n: number) => void;
+  setSoundEnabled: (enabled: boolean) => void;
+  setTheme: (theme: "classic" | "red" | "dark") => void;
   playDealerTurn: () => void;
+  revealHoleAndDrawDealer: () => void;
+  drawDealerToCompletion: () => void;
 }
 
 function createPlayerHandState(
@@ -81,6 +102,17 @@ export const useGameStore = create<GameState & GameActions>()(
       roundHistory: [],
       deckCount: DEFAULT_DECK_COUNT,
       activeHandIndex: 0,
+      soundEnabled: true,
+      lastBet: 0,
+      dealerHoleCardFlipping: false,
+      theme: "classic",
+      stats: {
+        totalHands: 0,
+        wins: 0,
+        losses: 0,
+        pushes: 0,
+        blackjacks: 0,
+      },
 
       placeBet: (amount: number) => {
         const { balance, currentBet } = get();
@@ -91,7 +123,34 @@ export const useGameStore = create<GameState & GameActions>()(
 
       clearBet: () => set({ currentBet: 0 }),
 
+      betAllIn: () => {
+        const { balance } = get();
+        if (balance > 0) set({ currentBet: balance });
+      },
+
       setDeckCount: (n: number) => set({ deckCount: Math.max(1, Math.min(8, n)) }),
+
+      setSoundEnabled: (enabled: boolean) => set({ soundEnabled: enabled }),
+
+      setTheme: (theme) =>
+        set({ theme: ["classic", "red", "dark"].includes(theme) ? theme : "classic" }),
+
+      betLastBet: () => {
+        const { lastBet, balance, phase } = get();
+        if (lastBet > 0 && balance >= lastBet) {
+          if (phase === "RESULT") {
+            set({
+              phase: "BETTING",
+              currentBet: lastBet,
+              playerHands: [],
+              dealerHand: { cards: [], hiddenCount: 0 },
+              activeHandIndex: 0,
+            });
+          } else {
+            set({ currentBet: lastBet });
+          }
+        }
+      },
 
       deal: () => {
         const state = get();
@@ -133,10 +192,17 @@ export const useGameStore = create<GameState & GameActions>()(
             outcome = "PUSH";
             payout = getPayout("PUSH", state.currentBet);
           }
+          const stats = {
+            ...state.stats,
+            totalHands: state.stats.totalHands + 1,
+            blackjacks: state.stats.blackjacks + (outcome === "BLACKJACK" ? 1 : 0),
+            pushes: state.stats.pushes + (outcome === "PUSH" ? 1 : 0),
+          };
 
           set({
             phase: "RESULT",
             balance: newBalance + payout,
+            lastBet: state.currentBet,
             playerHands: [
               {
                 ...playerHand,
@@ -145,16 +211,17 @@ export const useGameStore = create<GameState & GameActions>()(
             ],
             dealerHand: { cards: [d1, d2], hiddenCount: 0 },
             shoe,
+            stats,
             roundHistory: [
               ...state.roundHistory,
               {
-                outcome: dealerEval.isBlackjack ? "PUSH" : "BLACKJACK",
+                outcome: (dealerEval.isBlackjack ? "PUSH" : "BLACKJACK") as Outcome,
                 playerHand,
                 dealerHand: evaluateHand([d1, d2]),
                 bet: state.currentBet,
                 payout,
               },
-            ],
+            ].slice(-MAX_ROUND_HISTORY),
           });
           return;
         }
@@ -163,6 +230,7 @@ export const useGameStore = create<GameState & GameActions>()(
           phase: "PLAYER_TURN",
           balance: newBalance,
           currentBet: 0,
+          lastBet: state.currentBet,
           playerHands: [playerHand],
           dealerHand,
           shoe,
@@ -295,7 +363,7 @@ export const useGameStore = create<GameState & GameActions>()(
           phase: nextPhase,
         });
 
-        if (nextPhase === "DEALER_TURN" || incompleteIndex < 0) {
+        if (nextPhase === "DEALER_TURN") {
           setTimeout(() => get().playDealerTurn(), 1200);
         }
       },
@@ -373,73 +441,148 @@ export const useGameStore = create<GameState & GameActions>()(
         });
       },
 
+      startNewGame: () => {
+        set({
+          phase: "BETTING",
+          balance: INITIAL_BALANCE,
+          currentBet: 0,
+          lastBet: 0,
+          playerHands: [],
+          dealerHand: { cards: [], hiddenCount: 0 },
+          shoe: createDeck(get().deckCount),
+          roundHistory: [],
+          activeHandIndex: 0,
+          dealerHoleCardFlipping: false,
+          stats: {
+            totalHands: 0,
+            wins: 0,
+            losses: 0,
+            pushes: 0,
+            blackjacks: 0,
+          },
+        });
+      },
+
       playDealerTurn: () => {
+        const state = get();
+        if (state.phase !== "DEALER_TURN") return;
+
+        const hiddenCount = state.dealerHand.hiddenCount;
+
+        if (hiddenCount > 0) {
+          set({ dealerHoleCardFlipping: true });
+          setTimeout(() => {
+            get().revealHoleAndDrawDealer();
+          }, 500);
+          return;
+        }
+
+        get().drawDealerToCompletion();
+      },
+
+      revealHoleAndDrawDealer: () => {
+        const state = get();
+        if (state.phase !== "DEALER_TURN") return;
+
+        set({
+          dealerHoleCardFlipping: false,
+          dealerHand: { ...state.dealerHand, hiddenCount: 0 },
+        });
+
+        setTimeout(() => {
+          get().drawDealerToCompletion();
+        }, 600);
+      },
+
+      drawDealerToCompletion: () => {
         const state = get();
         if (state.phase !== "DEALER_TURN") return;
 
         let shoe = state.shoe;
         let dealerCards = [...state.dealerHand.cards];
-        const hiddenCount = state.dealerHand.hiddenCount;
-
-        // Reveal hidden cards (in UI we'll animate; here we just have them)
-        // They're already in dealerCards, we just treat all as visible now
-
         let dealerEval = evaluateHand(dealerCards);
 
-        while (dealerShouldHit(dealerEval)) {
-          shoe = ensureShoe(shoe, state.deckCount);
+        const drawNext = () => {
+          const s = get();
+          if (s.phase !== "DEALER_TURN") return;
+          if (!dealerShouldHit(dealerEval)) {
+            let totalPayout = 0;
+            const results: RoundResult[] = [];
+            const stats = { ...s.stats };
+
+            for (const ph of s.playerHands) {
+              stats.totalHands += 1;
+              if (ph.isSurrendered) {
+                totalPayout += getPayout("SURRENDER", ph.bet);
+                results.push({
+                  outcome: "SURRENDER",
+                  playerHand: ph,
+                  dealerHand: dealerEval,
+                  bet: ph.bet,
+                  payout: getPayout("SURRENDER", ph.bet),
+                });
+              } else if (ph.isBust) {
+                stats.losses += 1;
+                results.push({
+                  outcome: "LOSS",
+                  playerHand: ph,
+                  dealerHand: dealerEval,
+                  bet: ph.bet,
+                  payout: 0,
+                });
+              } else {
+                const outcome = determineWinner(ph, dealerEval);
+                const payout = getPayout(outcome, ph.bet);
+                totalPayout += payout;
+                if (outcome === "BLACKJACK") stats.blackjacks += 1;
+                else if (outcome === "WIN") stats.wins += 1;
+                else if (outcome === "LOSS") stats.losses += 1;
+                else stats.pushes += 1;
+                results.push({
+                  outcome,
+                  playerHand: ph,
+                  dealerHand: dealerEval,
+                  bet: ph.bet,
+                  payout,
+                });
+              }
+            }
+
+            const newHistory = [...s.roundHistory, ...results].slice(-MAX_ROUND_HISTORY);
+
+            set({
+              phase: "RESULT",
+              balance: s.balance + totalPayout,
+              dealerHand: { cards: dealerCards, hiddenCount: 0 },
+              shoe,
+              roundHistory: newHistory,
+              stats,
+            });
+            return;
+          }
+          shoe = ensureShoe(shoe, s.deckCount);
           const card = shoe.shift()!;
           dealerCards = [...dealerCards, card];
           dealerEval = evaluateHand(dealerCards);
-        }
+          set({
+            dealerHand: { cards: dealerCards, hiddenCount: 0 },
+            shoe,
+          });
+          setTimeout(drawNext, 600);
+        };
 
-        let totalPayout = 0;
-        const results: RoundResult[] = [];
-
-        for (const ph of state.playerHands) {
-          if (ph.isSurrendered) {
-            totalPayout += getPayout("SURRENDER", ph.bet);
-            results.push({
-              outcome: "SURRENDER",
-              playerHand: ph,
-              dealerHand: dealerEval,
-              bet: ph.bet,
-              payout: getPayout("SURRENDER", ph.bet),
-            });
-          } else if (ph.isBust) {
-            results.push({
-              outcome: "LOSS",
-              playerHand: ph,
-              dealerHand: dealerEval,
-              bet: ph.bet,
-              payout: 0,
-            });
-          } else {
-            const outcome = determineWinner(ph, dealerEval);
-            const payout = getPayout(outcome, ph.bet);
-            totalPayout += payout;
-            results.push({
-              outcome,
-              playerHand: ph,
-              dealerHand: dealerEval,
-              bet: ph.bet,
-              payout,
-            });
-          }
-        }
-
-        set({
-          phase: "RESULT",
-          balance: state.balance + totalPayout,
-          dealerHand: { cards: dealerCards, hiddenCount: 0 },
-          shoe,
-          roundHistory: [...state.roundHistory, ...results],
-        });
+        drawNext();
       },
     }),
     {
       name: "blackjack-storage",
-      partialize: (s) => ({ balance: s.balance, deckCount: s.deckCount }),
+      partialize: (s) => ({
+        balance: s.balance,
+        deckCount: s.deckCount,
+        soundEnabled: s.soundEnabled,
+        stats: s.stats,
+        theme: s.theme,
+      }),
     }
   )
 );

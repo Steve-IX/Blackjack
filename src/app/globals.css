@@ -1,14 +1,89 @@
+@import url("https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&display=swap");
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
+  --font-casino: "Cinzel", serif;
   --felt: #0d5c2e;
   --felt-dark: #0a4a24;
+  --felt-light: #117a3d;
   --gold: #d4af37;
   --gold-light: #f4d03f;
+  --gold-dark: #b8860b;
+}
+
+[data-theme="red"] {
+  --felt: #8b1538;
+  --felt-dark: #6b1028;
+  --felt-light: #a81a45;
+}
+
+[data-theme="dark"] {
+  --felt: #1a3a2e;
+  --felt-dark: #0f231c;
+  --felt-light: #234a3a;
 }
 
 body {
   font-family: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* Theme-aware felt (uses CSS variables from data-theme) */
+.bg-felt-theme {
+  background-color: var(--felt);
+}
+
+.bg-felt-dark-theme {
+  background-color: var(--felt-dark);
+}
+
+.bg-felt-light-theme {
+  background-color: var(--felt-light);
+}
+
+.bg-gradient-felt-theme {
+  background: linear-gradient(to bottom, var(--felt-dark), var(--felt));
+}
+
+/* Animated background grid */
+.bg-grid-animated {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.bg-grid-animated::before {
+  content: "";
+  position: absolute;
+  inset: -50%;
+  background-image:
+    linear-gradient(rgba(212, 175, 55, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(212, 175, 55, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+  animation: grid-flow 20s linear infinite;
+}
+
+.bg-grid-animated::after {
+  content: "";
+  position: absolute;
+  inset: -50%;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
+  background-size: 96px 96px;
+  animation: grid-flow 30s linear infinite reverse;
+}
+
+@keyframes grid-flow {
+  0% { transform: translate(0, 0); }
+  100% { transform: translate(48px, 48px); }
+}
+
+/* Subtle fabric noise texture for felt */
+.felt-texture {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
 }

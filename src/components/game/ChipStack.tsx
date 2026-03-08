@@ -1,14 +1,30 @@
 "use client";
 
+import { memo } from "react";
 import { motion } from "framer-motion";
 import { chipStack } from "@/animations/cardVariants";
 
-const CHIP_CONFIG: Record<number, { color: string; label: string }> = {
-  1: { color: "bg-white border-red-500", label: "1" },
-  5: { color: "bg-red-500 border-red-700", label: "5" },
-  25: { color: "bg-green-600 border-green-800", label: "25" },
-  100: { color: "bg-blue-600 border-blue-800", label: "100" },
-  500: { color: "bg-purple-600 border-purple-800", label: "500" },
+const CHIP_CONFIG: Record<
+  number,
+  { bgClass: string; borderClass: string; label: string }
+> = {
+  1: { bgClass: "bg-gradient-to-br from-white to-gray-200", borderClass: "border-red-500", label: "1" },
+  5: { bgClass: "bg-gradient-to-br from-red-500 to-red-600", borderClass: "border-red-700", label: "5" },
+  25: {
+    bgClass: "bg-gradient-to-br from-green-600 to-green-700",
+    borderClass: "border-green-800",
+    label: "25",
+  },
+  100: {
+    bgClass: "bg-gradient-to-br from-blue-600 to-blue-700",
+    borderClass: "border-blue-800",
+    label: "100",
+  },
+  500: {
+    bgClass: "bg-gradient-to-br from-purple-600 to-purple-700",
+    borderClass: "border-purple-800",
+    label: "500",
+  },
 };
 
 interface ChipStackProps {
@@ -17,7 +33,7 @@ interface ChipStackProps {
   onClick: () => void;
 }
 
-export function ChipStack({ denomination, count, onClick }: ChipStackProps) {
+export const ChipStack = memo(function ChipStack({ denomination, count, onClick }: ChipStackProps) {
   const config = CHIP_CONFIG[denomination];
   if (!config) return null;
 
@@ -27,22 +43,28 @@ export function ChipStack({ denomination, count, onClick }: ChipStackProps) {
       variants={chipStack}
       initial="initial"
       animate="animate"
-      whileHover={{ scale: 1.1 }}
+      whileHover={{ scale: 1.1, y: -2 }}
       whileTap={{ scale: 0.95 }}
-      onClick={onClick}
-      className="relative flex flex-col items-center gap-0"
+      onClick={() => {
+        if (typeof navigator !== "undefined" && navigator.vibrate) {
+          navigator.vibrate(10);
+        }
+        onClick();
+      }}
+      className="relative flex flex-col items-center gap-0 min-w-[56px] min-h-[56px] md:min-w-[60px] md:min-h-[60px]"
       disabled={count <= 0}
+      aria-label={`Add $${denomination} chip to bet`}
     >
       <div
-        className={`w-12 h-12 md:w-14 md:h-14 rounded-full border-4 ${config.color} shadow-chip flex items-center justify-center cursor-pointer hover:brightness-110 transition-all disabled:opacity-50 disabled:cursor-not-allowed`}
+        className={`w-12 h-12 md:w-14 md:h-14 rounded-full border-4 ${config.borderClass} ${config.bgClass} shadow-chip-3d flex items-center justify-center cursor-pointer transition-shadow hover:shadow-chip-hover disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-chip-3d`}
       >
-        <span className="text-white font-bold text-sm md:text-base drop-shadow-md">
+        <span className="text-white font-bold text-sm md:text-base drop-shadow-md font-casino">
           {config.label}
         </span>
       </div>
       {count > 0 && (
-        <span className="text-xs text-gold font-medium">{count}</span>
+        <span className="text-xs text-gold font-medium mt-0.5">{count} left</span>
       )}
     </motion.button>
   );
-}
+});

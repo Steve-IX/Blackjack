@@ -33,7 +33,6 @@ export interface HandEvaluation {
 // Game phases
 export type GamePhase =
   | "BETTING"
-  | "DEALING"
   | "PLAYER_TURN"
   | "DEALER_TURN"
   | "RESULT";

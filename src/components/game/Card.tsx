@@ -1,21 +1,22 @@
 "use client";
 
+import { memo } from "react";
 import { motion } from "framer-motion";
-import type { Card as CardType } from "@/game/types";
+import type { Card as CardType, Suit } from "@/game/types";
 import { cardDeal, cardFlip } from "@/animations/cardVariants";
+import { CardBack } from "./CardBack";
+import { SuitIcon } from "./SuitIcon";
 
-const SUIT_SYMBOLS: Record<string, string> = {
-  hearts: "♥",
-  diamonds: "♦",
-  clubs: "♣",
-  spades: "♠",
+const SUIT_COLORS: Record<Suit, string> = {
+  hearts: "#dc2626",
+  diamonds: "#dc2626",
+  clubs: "#171717",
+  spades: "#171717",
 };
 
-const SUIT_COLORS: Record<string, string> = {
-  hearts: "text-red-600",
-  diamonds: "text-red-600",
-  clubs: "text-gray-900",
-  spades: "text-gray-900",
+const cardFaceStyle: React.CSSProperties = {
+  backfaceVisibility: "hidden",
+  WebkitBackfaceVisibility: "hidden",
 };
 
 interface CardProps {
@@ -23,11 +24,73 @@ interface CardProps {
   faceDown?: boolean;
   index?: number;
   flip?: boolean;
+  isFlipping?: boolean;
 }
 
-export function Card({ card, faceDown = false, index = 0, flip = false }: CardProps) {
-  const suitColor = SUIT_COLORS[card.suit] ?? "text-gray-900";
-  const symbol = SUIT_SYMBOLS[card.suit] ?? "?";
+function CardFace({ card, suitColor }: { card: CardType; suitColor: string }) {
+  return (
+    <div
+      className="absolute inset-0 rounded-lg overflow-hidden flex flex-col font-casino"
+      style={{
+        ...cardFaceStyle,
+        background: "linear-gradient(145deg, #ffffff 0%, #f8fafc 100%)",
+        border: "1px solid rgba(0,0,0,0.08)",
+        boxShadow:
+          "inset 1px 1px 0 rgba(255,255,255,0.9), inset -1px -1px 0 rgba(0,0,0,0.05), 0 4px 6px -1px rgba(0,0,0,0.2)",
+      }}
+    >
+      <div className="flex flex-col flex-1 min-w-0 p-1.5">
+        <div className="flex items-start justify-between gap-1">
+          <span className="text-sm font-bold leading-tight" style={{ color: suitColor }}>
+            {card.rank}
+          </span>
+          <SuitIcon suit={card.suit} size={14} style={{ color: suitColor }} />
+        </div>
+        <div className="flex-1 flex items-center justify-center min-h-0">
+          <SuitIcon suit={card.suit} size={36} style={{ color: suitColor }} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export const Card = memo(function Card({ card, faceDown = false, index = 0, isFlipping = false }: CardProps) {
+  const suitColor = SUIT_COLORS[card.suit];
+
+  if (faceDown && isFlipping) {
+    return (
+      <motion.div
+        layout
+        variants={cardDeal}
+        initial="initial"
+        animate="animate"
+        transition={{ delay: index * 0.08 }}
+        className="w-[72px] h-[100px] md:w-[80px] md:h-[112px] relative"
+        style={{ perspective: "400px" }}
+      >
+        <motion.div
+          className="relative w-full h-full"
+          style={{ transformStyle: "preserve-3d" }}
+          initial={{ rotateY: 0 }}
+          animate={{ rotateY: 180 }}
+          transition={{ duration: 0.45, ease: "easeInOut" }}
+        >
+          <div
+            className="absolute inset-0"
+            style={{ ...cardFaceStyle, transform: "rotateY(0deg)" }}
+          >
+            <CardBack className="w-full h-full" />
+          </div>
+          <div
+            className="absolute inset-0"
+            style={{ ...cardFaceStyle, transform: "rotateY(180deg)" }}
+          >
+            <CardFace card={card} suitColor={suitColor} />
+          </div>
+        </motion.div>
+      </motion.div>
+    );
+  }
 
   if (faceDown) {
     return (
@@ -37,11 +100,9 @@ export function Card({ card, faceDown = false, index = 0, flip = false }: CardPr
         initial="initial"
         animate="animate"
         transition={{ delay: index * 0.08 }}
-        className="w-[72px] h-[100px] md:w-[80px] md:h-[112px] rounded-lg bg-gradient-to-br from-indigo-800 to-indigo-900 border-2 border-indigo-600 shadow-card flex items-center justify-center"
+        className="w-[72px] h-[100px] md:w-[80px] md:h-[112px] flex items-center justify-center"
       >
-        <div className="w-full h-full rounded-md bg-gradient-to-br from-indigo-600/50 to-indigo-800/50 flex items-center justify-center">
-          <span className="text-3xl text-indigo-300/60">?</span>
-        </div>
+        <CardBack className="w-full h-full" />
       </motion.div>
     );
   }
@@ -53,19 +114,29 @@ export function Card({ card, faceDown = false, index = 0, flip = false }: CardPr
       initial="initial"
       animate="animate"
       transition={{ delay: index * 0.08 }}
-      style={{ transformStyle: "preserve-3d" }}
-      className="w-[72px] h-[100px] md:w-[80px] md:h-[112px] rounded-lg bg-white border border-gray-200 shadow-card overflow-hidden flex flex-col p-1.5"
+      className="w-[72px] h-[100px] md:w-[80px] md:h-[112px] rounded-lg overflow-hidden flex flex-col font-casino"
+      style={{
+        transformStyle: "preserve-3d",
+        background: "linear-gradient(145deg, #ffffff 0%, #f8fafc 100%)",
+        border: "1px solid rgba(0,0,0,0.08)",
+        boxShadow:
+          "inset 1px 1px 0 rgba(255,255,255,0.9), inset -1px -1px 0 rgba(0,0,0,0.05), 0 4px 6px -1px rgba(0,0,0,0.2), 0 2px 4px -2px rgba(0,0,0,0.15)",
+      }}
     >
-      <div className="flex flex-col flex-1 min-w-0">
-        <span className={`text-sm font-bold ${suitColor}`}>
-          {card.rank}{symbol}
-        </span>
-        <div className="flex-1 flex items-center justify-center">
-          <span className={`text-2xl md:text-3xl font-bold ${suitColor}`}>
-            {symbol}
+      <div className="flex flex-col flex-1 min-w-0 p-1.5">
+        <div className="flex items-start justify-between gap-1">
+          <span
+            className="text-sm font-bold leading-tight"
+            style={{ color: suitColor }}
+          >
+            {card.rank}
           </span>
+          <SuitIcon suit={card.suit} size={14} style={{ color: suitColor }} />
+        </div>
+        <div className="flex-1 flex items-center justify-center min-h-0">
+          <SuitIcon suit={card.suit} size={36} style={{ color: suitColor }} />
         </div>
       </div>
     </motion.div>
   );
-}
+});

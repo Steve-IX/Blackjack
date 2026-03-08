@@ -3,8 +3,8 @@
 import { motion } from "framer-motion";
 import { Card } from "./Card";
 import { evaluateHand } from "@/game/hand";
-import type { PlayerHandState, Card as CardType } from "@/game/types";
-import { staggerContainer } from "@/animations/cardVariants";
+import type { Outcome, PlayerHandState, Card as CardType } from "@/game/types";
+import { staggerContainer, winPulse, lossShake } from "@/animations/cardVariants";
 
 interface CardHandProps {
   hand: PlayerHandState;
@@ -12,6 +12,8 @@ interface CardHandProps {
   dealerHand?: { cards: CardType[]; hiddenCount: number };
   isDealer?: boolean;
   isActive?: boolean;
+  outcome?: Outcome;
+  dealerHoleCardFlipping?: boolean;
 }
 
 export function CardHand({
@@ -20,6 +22,8 @@ export function CardHand({
   dealerHand,
   isDealer = false,
   isActive = false,
+  outcome,
+  dealerHoleCardFlipping = false,
 }: CardHandProps) {
   const cards = isDealer && dealerHand ? dealerHand.cards : hand.cards;
   const hiddenCount = isDealer && dealerHand ? dealerHand.hiddenCount : 0;
@@ -30,11 +34,19 @@ export function CardHand({
       ).value
     : 0;
 
+  const isWin = outcome === "WIN" || outcome === "BLACKJACK";
+  const isLoss = outcome === "LOSS";
+  const resultVariant = isWin ? "win" : isLoss ? "loss" : "animate";
+
   return (
     <motion.div
-      variants={staggerContainer}
+      variants={{
+        ...staggerContainer,
+        win: { ...staggerContainer.animate, ...winPulse.animate },
+        loss: { ...staggerContainer.animate, ...lossShake.animate },
+      }}
       initial="initial"
-      animate="animate"
+      animate={outcome ? resultVariant : "animate"}
       className={`flex flex-col items-center gap-2 ${isActive ? "ring-2 ring-gold rounded-lg p-2" : ""}`}
     >
       <div className="flex gap-1 md:gap-2 flex-wrap justify-center">
@@ -44,6 +56,12 @@ export function CardHand({
             card={card}
             faceDown={isDealer && i >= cards.length - hiddenCount}
             index={i}
+            isFlipping={
+              isDealer &&
+              dealerHoleCardFlipping &&
+              i === cards.length - hiddenCount &&
+              hiddenCount > 0
+            }
           />
         ))}
       </div>

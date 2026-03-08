@@ -8,28 +8,32 @@ import {
   playLoseSound,
 } from "@/lib/audio";
 
-export function useAudio() {
+export function useAudio(soundEnabled = true) {
   const enabledRef = useRef(false);
 
   const enable = useCallback(() => {
     enabledRef.current = true;
   }, []);
 
+  const shouldPlay = useCallback(() => {
+    return enabledRef.current && soundEnabled;
+  }, [soundEnabled]);
+
   const playDeal = useCallback(() => {
-    if (enabledRef.current) playDealSound();
-  }, []);
+    if (shouldPlay()) playDealSound();
+  }, [shouldPlay]);
 
   const playChip = useCallback(() => {
-    if (enabledRef.current) playChipSound();
-  }, []);
+    if (shouldPlay()) playChipSound();
+  }, [shouldPlay]);
 
   const playWin = useCallback(() => {
-    if (enabledRef.current) playWinSound();
-  }, []);
+    if (shouldPlay()) playWinSound();
+  }, [shouldPlay]);
 
   const playLose = useCallback(() => {
-    if (enabledRef.current) playLoseSound();
-  }, []);
+    if (shouldPlay()) playLoseSound();
+  }, [shouldPlay]);
 
   return { enable, playDeal, playChip, playWin, playLose };
 }
